@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sprint Timer Pro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bgDark: '#020617',
+            bgDarkSoft: '#020817',
+            accent: '#22c55e',
+            accentSoft: '#166534',
+            effort: '#ef4444',
+            rest: '#3b82f6',
+            warmup: '#f97316',
+            break: '#a855f7',
+            cooldown: '#8b5cf6'
+          },
+          boxShadow: {
+            neon: '0 0 25px rgba(34,197,94,0.45)',
+            'neon-red': '0 0 25px rgba(239,68,68,0.6)',
+            'neon-blue': '0 0 25px rgba(59,130,246,0.6)',
+            'neon-orange': '0 0 25px rgba(249,115,22,0.6)',
+            'neon-purple': '0 0 25px rgba(168,85,247,0.6)'
+          },
+          animation: {
+            'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
+            'float': 'float 6s ease-in-out infinite',
+            'glow': 'glow 2s ease-in-out infinite',
+            'slide-up': 'slideUp 0.5s ease-out',
+            'fade-in': 'fadeIn 0.8s ease-out',
+            'progress': 'progress 1s linear'
+          },
+          keyframes: {
+            pulseSoft: {
+              '0%, 100%': { opacity: 1 },
+              '50%': { opacity: 0.7 }
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-10px)' }
+            },
+            glow: {
+              '0%, 100%': { boxShadow: '0 0 20px rgba(34,197,94,0.5)' },
+              '50%': { boxShadow: '0 0 30px rgba(34,197,94,0.8)' }
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(20px)', opacity: 0 },
+              '100%': { transform: 'translateY(0)', opacity: 1 }
+            },
+            fadeIn: {
+              '0%': { opacity: 0 },
+              '100%': { opacity: 1 }
+            },
+            progress: {
+              '0%': { strokeDasharray: '0 100' },
+              '100%': { strokeDasharray: '100 100' }
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Chart.js + DataLabels -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --color-effort: #ef4444;
+      --color-rest: #3b82f6;
+      --color-warmup: #f97316;
+      --color-break: #a855f7;
+      --color-accent: #22c55e;
+      --color-cooldown: #8b5cf6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      background: radial-gradient(ellipse at top, #022c22 0%, #020617 40%, #000 100%);
+      color: #e5e7eb;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-attachment: fixed;
+    }
+
+    .glass-panel {
+      backdrop-filter: blur(20px) saturate(180%);
+      background: linear-gradient(135deg, rgba(15,23,42,0.92) 0%, rgba(2,6,23,0.95) 100%);
+      border: 1px solid rgba(148,163,184,0.15);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    .glass-panel:hover {
+      border-color: rgba(148,163,184,0.25);
+      box-shadow: 0 25px 70px rgba(0,0,0,0.4);
+    }
+
+    .btn-main {
+      @apply inline-flex items-center justify-center px-5 py-3 rounded-xl text-sm font-semibold tracking-wide transition-all duration-300;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #020617;
+      box-shadow: 0 0 25px rgba(34,197,94,0.5);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-main::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: 0.5s;
+    }
+
+    .btn-main:hover::before {
+      left: 100%;
+    }
+
+    .btn-main:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 0 35px rgba(34,197,94,0.7);
+    }
+
+    .btn-main:active {
+      transform: translateY(-1px);
+    }
+
+    .btn-main:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none !important;
+    }
+
+    .btn-ghost {
+      @apply inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-medium text-slate-300 border border-slate-700/50 bg-slate-900/40 hover:bg-slate-800/70 transition-all duration-300;
+    }
+
+    .btn-ghost:hover {
+      transform: translateY(-2px);
+      border-color: rgba(148,163,184,0.3);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+
+    .pill {
+      @apply text-[11px] uppercase tracking-[0.14em] px-3 py-1.5 rounded-full;
+      background: linear-gradient(135deg, rgba(34,197,94,0.2), rgba(15,23,42,0.9));
+      border: 1px solid rgba(34,197,94,0.4);
+      color: #bbf7d0;
+    }
+
+    .timer-ring {
+      position: relative;
+      border-radius: 50%;
+      overflow: visible;
+      background: radial-gradient(circle at 30% 20%, rgba(34,197,94,0.25) 0%, transparent 70%);
+      box-shadow: 
+        inset 0 0 50px rgba(0,0,0,0.5),
+        0 0 60px rgba(34,197,94,0.3);
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .timer-progress-ring {
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      width: calc(100% + 16px);
+      height: calc(100% + 16px);
+      transform: rotate(-90deg);
+      z-index: 1;
+    }
+
+    .timer-progress-bg {
+      fill: none;
+      stroke: rgba(34,197,94,0.1);
+      stroke-width: 8;
+    }
+
+    .timer-progress-fill {
+      fill: none;
+      stroke: url(#progress-gradient);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear;
+      stroke-dasharray: 283;
+      stroke-dashoffset: 283;
+    }
+
+    .timer-core {
+      position: relative;
+      z-index: 2;
+    }
+
+    .chart-shell {
+      border-radius: 24px;
+      padding: 16px 18px;
+      background: linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(2,6,23,0.98) 100%);
+      border: 1px solid rgba(148,163,184,0.2);
+      box-shadow: 
+        0 25px 50px rgba(0,0,0,0.4),
+        inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .chart-shell-inner {
+      position: relative;
+      z-index: 1;
+    }
+
+    .field-label {
+      @apply text-[11px] uppercase tracking-[0.15em] text-slate-400 font-semibold;
+    }
+
+    .intensity-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #86efac, #22c55e);
+      box-shadow: 0 0 12px rgba(34,197,94,0.8);
+      animation: pulse-soft 2s infinite;
+    }
+
+    .type-chip {
+      @apply text-xs px-3 py-1 rounded-full font-semibold transition-all duration-300;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.8s ease-out;
+    }
+
+    .slide-up {
+      animation: slideUp 0.6s ease-out;
+    }
+
+    .float {
+      animation: float 6s ease-in-out infinite;
+    }
+
+    /* Animated gradient background */
+    .animated-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      background: 
+        radial-gradient(circle at 20% 80%, rgba(34,197,94,0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(59,130,246,0.1) 0%, transparent 50%),
+        radial-gradient(circle at 40% 40%, rgba(249,115,22,0.05) 0%, transparent 50%);
+      animation: float 20s ease-in-out infinite alternate;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(135deg, #22c55e, #3b82f6);
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(135deg, #16a34a, #2563eb);
+    }
+
+    /* Selection styling */
+    ::selection {
+      background: rgba(34, 197, 94, 0.3);
+      color: #fff;
+    }
+
+    /* Focus styles */
+    :focus-visible {
+      outline: 2px solid rgba(34, 197, 94, 0.5);
+      outline-offset: 3px;
+      border-radius: 8px;
+    }
+
+    /* Pulse animation for timer */
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+
+    .timer-pulse {
+      animation: timerPulse 2s ease-in-out infinite;
+    }
+
+    /* Glow effect for active session */
+    .session-active {
+      position: relative;
+    }
+
+    .session-active::after {
+      content: '';
+      position: absolute;
+      top: -2px;
+      left: -2px;
+      right: -2px;
+      bottom: -2px;
+      background: linear-gradient(45deg, #22c55e, #3b82f6, #22c55e);
+      border-radius: 12px;
+      z-index: -1;
+      opacity: 0.5;
+      animation: glow 2s ease-in-out infinite;
+    }
+
+    /* Loading spinner */
+    .loader {
+      border: 3px solid rgba(34, 197, 94, 0.1);
+      border-top: 3px solid rgba(34, 197, 94, 0.8);
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      .timer-text {
+        font-size: 2.8rem !important;
+      }
+      .chart-shell {
+        padding: 12px 14px;
+      }
+    }
+
+    /* Progress bar for session completion */
+    .session-progress {
+      height: 4px;
+      background: rgba(34, 197, 94, 0.1);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .session-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #3b82f6);
+      border-radius: 2px;
+      transition: width 0.5s ease;
+    }
+
+    /* Hover effects for cards */
+    .hover-card {
+      transition: all 0.3s ease;
+    }
+
+    .hover-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-stretch justify-center px-4 py-6 sm:px-6">
+  <!-- Animated Background -->
+  <div class="animated-bg"></div>
+
+  <!-- Notification System -->
+  <div id="notificationContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-3 w-80 max-w-full"></div>
+
+  <div class="w-full max-w-6xl mx-auto flex flex-col gap-6 relative z-10">
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-4 fade-in">
+      <div class="flex items-center gap-3">
+        <div class="h-12 w-12 rounded-2xl border-2 border-emerald-400/60 bg-gradient-to-br from-emerald-500 via-emerald-400 to-lime-400 flex items-center justify-center shadow-neon float">
+          <div class="h-7 w-7 rounded-xl bg-slate-950 flex items-center justify-center text-xs font-black text-emerald-400">
+            <i class="fas fa-bolt"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-50 bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+              Sprint Timer Pro
+            </h1>
+            <span class="pill hidden sm:inline-flex slide-up">
+              <i class="fas fa-crown mr-1.5"></i>Premium
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">
+            <i class="fas fa-fire text-emerald-400 mr-1.5"></i>
+            17 séances calibrées • Warmup unique 60s • Graphiques temps réel
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="soundToggle" class="btn-ghost px-3 py-2 text-slate-300" title="Son on/off">
+          <i class="fas fa-volume-up"></i>
+        </button>
+        <button id="themeToggle" class="btn-ghost px-3 py-2" title="Changer de thème">
+          <i class="fas fa-moon"></i>
+        </button>
+        <div class="hidden sm:flex items-center gap-2 px-3 py-2 bg-slate-900/50 rounded-xl border border-slate-700/50">
+          <i class="fas fa-heartbeat text-red-400 text-xs"></i>
+          <span class="text-xs text-slate-300">Fitness Pro</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 fade-in">
+      <div class="glass-panel rounded-2xl p-3 flex items-center gap-3 hover-card">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 flex items-center justify-center">
+          <i class="fas fa-clock text-emerald-400"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Durée totale</div>
+          <div id="totalDurationStat" class="text-lg font-bold text-slate-100">00:00</div>
+        </div>
+      </div>
+      <div class="glass-panel rounded-2xl p-3 flex items-center gap-3 hover-card">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-500/5 flex items-center justify-center">
+          <i class="fas fa-layer-group text-blue-400"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Étapes</div>
+          <div id="totalStepsStat" class="text-lg font-bold text-slate-100">0</div>
+        </div>
+      </div>
+      <div class="glass-panel rounded-2xl p-3 flex items-center gap-3 hover-card">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-orange-500/20 to-orange-500/5 flex items-center justify-center">
+          <i class="fas fa-bolt text-orange-400"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Intensité moy.</div>
+          <div id="avgIntensityStat" class="text-lg font-bold text-slate-100">0/20</div>
+        </div>
+      </div>
+      <div class="glass-panel rounded-2xl p-3 flex items-center gap-3 hover-card">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-purple-500/20 to-purple-500/5 flex items-center justify-center">
+          <i class="fas fa-tachometer-alt text-purple-400"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Progression</div>
+          <div id="completionStat" class="text-lg font-bold text-slate-100">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main layout -->
+    <main class="flex-1 flex flex-col gap-6">
+      <!-- Timer Section -->
+      <section class="glass-panel rounded-3xl p-6 shadow-[0_40px_100px_rgba(0,0,0,0.5)] slide-up">
+        <div class="flex flex-col lg:flex-row gap-8">
+          <!-- Timer Circle -->
+          <div class="flex-1 flex flex-col items-center">
+            <div class="relative mb-6">
+              <div id="timerShell" class="timer-ring w-72 h-72 lg:w-80 lg:h-80 border-2 border-emerald-500/30">
+                <!-- SVG Progress Ring -->
+                <svg class="timer-progress-ring">
+                  <defs>
+                    <linearGradient id="progress-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#22c55e" />
+                      <stop offset="100%" stop-color="#3b82f6" />
+                    </linearGradient>
+                  </defs>
+                  <circle class="timer-progress-bg" cx="50%" cy="50%" r="45%" />
+                  <circle id="progressFill" class="timer-progress-fill" cx="50%" cy="50%" r="45%" />
+                </svg>
+                
+                <div class="timer-core h-full w-full flex flex-col items-center justify-center gap-3 relative">
+                  <div class="absolute top-6 inset-x-0 flex justify-center">
+                    <span id="currentTypeChip" class="type-chip bg-slate-900/90 text-slate-100 border border-slate-700/70 shadow-lg">
+                      <i class="fas fa-fire mr-2"></i>Warmup
+                    </span>
+                  </div>
+                  <div class="flex flex-col items-center mt-12">
+                    <div class="text-xs uppercase tracking-[0.2em] text-emerald-300/80 mb-2">
+                      <i class="fas fa-hourglass-end mr-2"></i>Temps restant
+                    </div>
+                    <div id="timeDisplay" class="text-6xl lg:text-7xl font-bold tabular-nums text-emerald-200 tracking-tighter timer-text">
+                      00:00
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-center gap-6 mt-2 text-sm text-slate-400">
+                    <span id="stepCounter">
+                      <i class="fas fa-step-forward mr-2"></i>Étape <span id="currentStepNumber" class="text-emerald-300">0</span>/<span id="totalSteps">0</span>
+                    </span>
+                    <span class="w-px h-4 bg-slate-700/50"></span>
+                    <span id="totalDurationLabel">
+                      <i class="fas fa-hourglass-half mr-2"></i>Total <span id="sessionDuration">00:00</span>
+                    </span>
+                  </div>
+                  <div class="mt-4 flex items-center justify-center gap-3 text-xs text-slate-400">
+                    <div class="intensity-dot"></div>
+                    <span>Intensité actuelle <span id="intensityValue" class="text-emerald-300 font-bold text-lg">5</span>/20</span>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Session Progress -->
+              <div class="mt-8 w-full max-w-xs">
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                  <span>Progression</span>
+                  <span id="progressPercent">0%</span>
+                </div>
+                <div class="session-progress">
+                  <div id="progressBar" class="session-progress-fill" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex flex-col items-center gap-4">
+              <div class="flex items-center gap-3">
+                <button id="startPauseBtn" class="btn-main text-sm px-8 py-4">
+                  <i class="fas fa-play mr-3"></i>Démarrer
+                </button>
+                <div class="flex flex-col gap-2">
+                  <button id="resetBtn" class="btn-ghost px-4 py-2">
+                    <i class="fas fa-redo mr-2"></i>Reset
+                  </button>
+                  <button id="skipBtn" class="btn-ghost px-4 py-2">
+                    <i class="fas fa-forward mr-2"></i>Passer
+                  </button>
+                </div>
+              </div>
+              
+              <!-- Session selector -->
+              <div class="mt-6 w-full max-w-md">
+                <label class="field-label block mb-3">
+                  <i class="fas fa-dumbbell mr-2"></i>Sélectionnez votre séance
+                </label>
+                <div class="relative group">
+                  <select id="sessionSelect" class="block w-full rounded-2xl bg-slate-900/70 border-2 border-slate-700/50 text-sm text-slate-100 py-3.5 pl-12 pr-10 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 transition-all duration-300 group-hover:border-slate-600 appearance-none">
+                  </select>
+                  <div class="absolute left-4 top-1/2 transform -translate-y-1/2 text-emerald-400">
+                    <i class="fas fa-running"></i>
+                  </div>
+                  <div class="absolute right-4 top-1/2 transform -translate-y-1/2 text-slate-500">
+                    <i class="fas fa-chevron-down"></i>
+                  </div>
+                </div>
+                <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
+                  <span id="sessionInfo" class="flex items-center gap-2">
+                    <i class="fas fa-info-circle"></i>
+                    <span>Chargement...</span>
+                  </span>
+                  <button id="quickSaveBtn" class="btn-ghost px-3 py-1 text-[10px]">
+                    <i class="fas fa-save mr-1"></i>Sauvegarder
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right side: Graph + Details -->
+          <div class="flex-1 min-w-0 flex flex-col gap-6">
+            <!-- Chart Section -->
+            <div class="chart-shell">
+              <div class="chart-shell-inner h-full flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
+                  <div class="flex items-center gap-3">
+                    <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 flex items-center justify-center">
+                      <i class="fas fa-chart-line text-emerald-400"></i>
+                    </div>
+                    <div>
+                      <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Profil de séance</div>
+                      <div id="sessionNameLabel" class="text-sm font-semibold text-slate-100 truncate max-w-[200px]">
+                        —
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-900/50 rounded-lg" title="Warmup">
+                      <span class="w-2.5 h-2.5 rounded-full bg-warmup"></span>
+                      <span class="text-[10px] text-slate-300">Warmup</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-900/50 rounded-lg" title="Effort">
+                      <span class="w-2.5 h-2.5 rounded-full bg-effort"></span>
+                      <span class="text-[10px] text-slate-300">Effort</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-900/50 rounded-lg" title="Repos">
+                      <span class="w-2.5 h-2.5 rounded-full bg-rest"></span>
+                      <span class="text-[10px] text-slate-300">Repos</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 px-2 py-1 bg-slate-900/50 rounded-lg" title="Break">
+                      <span class="w-2.5 h-2.5 rounded-full bg-break"></span>
+                      <span class="text-[10px] text-slate-300">Break</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="relative flex-1 min-h-[180px]">
+                  <canvas id="profileChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current & Next Steps -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 hover-card">
+                <div class="flex items-center justify-between">
+                  <div class="field-label">
+                    <i class="fas fa-running mr-2"></i>Étape en cours
+                  </div>
+                  <div id="currentTime" class="text-xs text-emerald-400 font-mono">00:00</div>
+                </div>
+                <div id="currentStepTypeLabel" class="text-lg font-semibold text-slate-100 flex items-center gap-2">
+                  <span id="currentStepIcon" class="text-warmup"><i class="fas fa-fire"></i></span>
+                  <span>Warmup</span>
+                </div>
+                <div id="currentStepMeta" class="text-sm text-slate-400">
+                  <div class="flex items-center gap-4">
+                    <span><i class="far fa-clock mr-1"></i> <span id="currentStepDuration">60s</span></span>
+                    <span><i class="fas fa-bolt mr-1"></i> Intensité <span id="currentStepIntensity">5</span>/20</span>
+                  </div>
+                </div>
+                <div class="mt-2 p-2 bg-slate-900/30 rounded-lg">
+                  <div class="text-xs text-slate-500 mb-1">Description</div>
+                  <div id="currentStepDesc" class="text-xs text-slate-300">Échauffement préparatoire</div>
+                </div>
+              </div>
+
+              <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 hover-card">
+                <div class="flex items-center justify-between">
+                  <div class="field-label">
+                    <i class="fas fa-forward mr-2"></i>Prochaine étape
+                  </div>
+                  <div id="nextTime" class="text-xs text-blue-400 font-mono">--:--</div>
+                </div>
+                <div id="nextStepTypeLabel" class="text-lg font-semibold text-slate-100 flex items-center gap-2">
+                  <span id="nextStepIcon" class="text-blue-400"><i class="fas fa-dumbbell"></i></span>
+                  <span>—</span>
+                </div>
+                <div id="nextStepMeta" class="text-sm text-slate-400">
+                  <div class="flex items-center gap-4">
+                    <span><i class="far fa-clock mr-1"></i> <span id="nextStepDuration">--s</span></span>
+                    <span><i class="fas fa-bolt mr-1"></i> Intensité <span id="nextStepIntensity">-</span>/20</span>
+                  </div>
+                </div>
+                <div class="mt-2 p-2 bg-slate-900/30 rounded-lg">
+                  <div class="text-xs text-slate-500 mb-1">À venir</div>
+                  <div id="nextStepDesc" class="text-xs text-slate-300">Chargement...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Actions & Status -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+              <div class="flex items-center gap-3 text-slate-400">
+                <div class="flex items-center gap-2 px-3 py-2 bg-slate-900/50 rounded-xl">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span><i class="fas fa-volume-up mr-1"></i> Audio actif</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-2 bg-slate-900/50 rounded-xl">
+                  <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                  <span><i class="fas fa-vibrate mr-1"></i> Vibration</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <button id="openEditorBtn" class="btn-ghost px-4 py-2">
+                  <i class="fas fa-edit mr-2"></i>Éditeur avancé
+                </button>
+                <button id="fullscreenBtn" class="btn-ghost px-4 py-2">
+                  <i class="fas fa-expand mr-2"></i>Plein écran
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editor Panel -->
+      <section id="editorPanel" class="glass-panel rounded-3xl p-6 hidden slide-up">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+          <div>
+            <div class="text-lg font-bold text-slate-100 mb-1">
+              <i class="fas fa-tools mr-3 text-emerald-400"></i>Éditeur avancé
+            </div>
+            <div class="text-sm text-slate-400">
+              Créez, modifiez et importez vos propres séances d'entraînement
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="quickHelpBtn" class="btn-ghost px-4 py-2">
+              <i class="fas fa-question-circle mr-2"></i>Aide
+            </button>
+            <button id="closeEditorBtn" class="btn-ghost px-4 py-2">
+              <i class="fas fa-times mr-2"></i>Fermer
+            </button>
+          </div>
+        </div>
+
+        <!-- Locked State -->
+        <div id="editorLocked" class="space-y-4">
+          <div class="text-center py-8">
+            <div class="h-16 w-16 rounded-2xl border-2 border-emerald-400/30 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 flex items-center justify-center mx-auto mb-4">
+              <i class="fas fa-lock text-emerald-400 text-2xl"></i>
+            </div>
+            <div class="text-lg font-semibold text-slate-100 mb-2">Accès protégé</div>
+            <div class="text-sm text-slate-400 mb-6">Veuillez entrer le mot de passe pour accéder aux outils avancés</div>
+            
+            <div class="max-w-md mx-auto space-y-4">
+              <div class="relative">
+                <input id="passwordInput" type="password" placeholder="Mot de passe" class="block w-full rounded-2xl bg-slate-900/70 border-2 border-slate-700/50 text-sm text-slate-100 py-3.5 pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400" />
+                <i class="fas fa-key absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
+              </div>
+              <div id="passwordError" class="text-sm text-red-400 hidden flex items-center justify-center gap-2">
+                <i class="fas fa-exclamation-circle"></i>
+                <span>Mot de passe incorrect. Essayez "321odon"</span>
+              </div>
+              <button id="unlockBtn" class="btn-main w-full py-3.5">
+                <i class="fas fa-unlock mr-3"></i>Déverrouiller l'éditeur
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unlocked State -->
+        <div id="editorUnlocked" class="hidden space-y-6">
+          <!-- Session Editor -->
+          <div class="grid lg:grid-cols-2 gap-6">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div class="field-label">Informations de la séance</div>
+                <div class="flex items-center gap-2">
+                  <span id="sessionIdBadge" class="text-xs px-2 py-1 bg-emerald-500/20 text-emerald-400 rounded">ID: 1</span>
+                  <span id="stepCountBadge" class="text-xs px-2 py-1 bg-blue-500/20 text-blue-400 rounded">0 étapes</span>
+                </div>
+              </div>
+              
+              <div class="space-y-4">
+                <div>
+                  <label class="text-xs text-slate-400 mb-1.5 block">Nom de la séance</label>
+                  <div class="relative">
+                    <input id="editSessionName" type="text" class="block w-full rounded-xl bg-slate-900/70 border border-slate-700/50 text-sm text-slate-100 py-3 pl-10 pr-4 focus:outline-none focus:ring-1 focus:ring-emerald-400 focus:border-emerald-400" />
+                    <i class="fas fa-heading absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
+                  </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs text-slate-400 mb-1.5 block">Durée totale</label>
+                    <div id="editTotalDuration" class="text-lg font-semibold text-emerald-400 py-2 px-3 bg-slate-900/50 rounded-lg">00:00</div>
+                  </div>
+                  <div>
+                    <label class="text-xs text-slate-400 mb-1.5 block">Intensité moyenne</label>
+                    <div id="editAvgIntensity" class="text-lg font-semibold text-blue-400 py-2 px-3 bg-slate-900/50 rounded-lg">0/20</div>
+                  </div>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 pt-2">
+                  <button id="saveSessionNameBtn" class="btn-main px-4 py-2.5 text-sm">
+                    <i class="fas fa-save mr-2"></i>Enregistrer
+                  </button>
+                  <button id="duplicateSessionBtn" class="btn-ghost px-4 py-2.5 text-sm">
+                    <i class="fas fa-copy mr-2"></i>Dupliquer
+                  </button>
+                  <button id="resetSessionBtn" class="btn-ghost px-4 py-2.5 text-sm text-amber-300">
+                    <i class="fas fa-history mr-2"></i>Restauration
+                  </button>
+                  <button id="exportSessionBtn" class="btn-ghost px-4 py-2.5 text-sm">
+                    <i class="fas fa-download mr-2"></i>Exporter
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div class="field-label">Gestion des étapes</div>
+                <button id="addStepBtn" class="btn-ghost px-3 py-1.5 text-xs">
+                  <i class="fas fa-plus mr-1"></i>Nouvelle étape
+                </button>
+              </div>
+              
+              <div id="stepsList" class="max-h-64 overflow-y-auto space-y-2 p-2 bg-slate-900/30 rounded-xl">
+                <!-- Steps will be inserted here -->
+              </div>
+              
+              <div class="text-xs text-slate-500 text-center">
+                <i class="fas fa-info-circle mr-1"></i>
+                Double-cliquez sur une étape pour la modifier rapidement
+              </div>
+            </div>
+          </div>
+
+          <!-- Import/Export Section -->
+          <div class="pt-4 border-t border-slate-800">
+            <div class="grid lg:grid-cols-2 gap-6">
+              <div class="space-y-4">
+                <div class="field-label">
+                  <i class="fas fa-file-export mr-2"></i>Exportation
+                </div>
+                <div class="relative">
+                  <textarea id="exportArea" readonly class="w-full h-48 rounded-xl bg-slate-900/50 border border-slate-700/50 text-xs text-slate-200 p-4 font-mono resize-none leading-relaxed"></textarea>
+                  <div class="absolute top-3 right-3 flex items-center gap-2">
+                    <button id="copyExportBtn" class="btn-ghost px-2 py-1 text-[10px]" title="Copier">
+                      <i class="fas fa-copy"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="refreshExportBtn" class="btn-ghost px-3 py-1.5 text-xs">
+                    <i class="fas fa-sync mr-1"></i>Actualiser
+                  </button>
+                  <button id="downloadExportBtn" class="btn-ghost px-3 py-1.5 text-xs">
+                    <i class="fas fa-file-download mr-1"></i>Télécharger
+                  </button>
+                  <button id="shareExportBtn" class="btn-ghost px-3 py-1.5 text-xs">
+                    <i class="fas fa-share-alt mr-1"></i>Partager
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-4">
+                <div class="field-label">
+                  <i class="fas fa-file-import mr-2"></i>Importation
+                </div>
+                <div class="relative">
+                  <textarea id="importArea" class="w-full h-48 rounded-xl bg-slate-900/50 border border-slate-700/50 text-xs text-slate-200 p-4 font-mono resize-none leading-relaxed" placeholder='// Collez votre configuration JSON ici\n{\n  "id": 1,\n  "name": "Nouvelle séance",\n  "steps": [\n    { "type": "warmup", "seconds": 60, "intensity": 5 }\n  ]\n}'></textarea>
+                  <div class="absolute top-3 right-3">
+                    <button id="clearImportBtn" class="btn-ghost px-2 py-1 text-[10px]" title="Effacer">
+                      <i class="fas fa-times"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="importBtn" class="btn-main px-4 py-2 text-xs">
+                    <i class="fas fa-file-import mr-2"></i>Importer
+                  </button>
+                  <button id="loadExampleBtn" class="btn-ghost px-3 py-1.5 text-xs">
+                    <i class="fas fa-eye mr-1"></i>Exemple
+                  </button>
+                  <button id="validateJSONBtn" class="btn-ghost px-3 py-1.5 text-xs">
+                    <i class="fas fa-check mr-1"></i>Valider
+                  </button>
+                  <span id="importMessage" class="text-xs text-slate-400 flex-1 text-right"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Help Modal -->
+      <div id="helpModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 hidden">
+        <div class="glass-panel rounded-3xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div class="text-xl font-bold text-slate-100">
+              <i class="fas fa-question-circle mr-3 text-emerald-400"></i>Aide & Guide
+            </div>
+            <button id="closeHelpBtn" class="btn-ghost px-3 py-1.5">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          
+          <div class="space-y-6">
+            <div>
+              <h3 class="text-lg font-semibold text-slate-100 mb-2">🎯 Fonctionnalités principales</h3>
+              <ul class="space-y-2 text-sm text-slate-300">
+                <li><i class="fas fa-check text-emerald-400 mr-2"></i><strong>Warmup unique</strong> : 60 secondes d'échauffement avec intensité 5</li>
+                <li><i class="fas fa-check text-emerald-400 mr-2"></i><strong>Timer intelligent</strong> : Sons et vibrations pour chaque transition</li>
+                <li><i class="fas fa-check text-emerald-400 mr-2"></i><strong>Graphique temps réel</strong> : Visualisez votre séance</li>
+                <li><i class="fas fa-check text-emerald-400 mr-2"></i><strong>Éditeur avancé</strong> : Créez vos propres séances</li>
+                <li><i class="fas fa-check text-emerald-400 mr-2"></i><strong>Sauvegarde locale</strong> : Vos données sont préservées</li>
+              </ul>
+            </div>
+            
+            <div>
+              <h3 class="text-lg font-semibold text-slate-100 mb-2">⚙️ Types d'étapes</h3>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-900/50 rounded-xl p-3">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="w-3 h-3 rounded-full bg-warmup"></span>
+                    <span class="font-semibold text-slate-100">Warmup</span>
+                  </div>
+                  <div class="text-xs text-slate-400">Échauffement (60s, intensité 5)</div>
+                </div>
+                <div class="bg-slate-900/50 rounded-xl p-3">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="w-3 h-3 rounded-full bg-effort"></span>
+                    <span class="font-semibold text-slate-100">Effort</span>
+                  </div>
+                  <div class="text-xs text-slate-400">Phase intense (12-18/20)</div>
+                </div>
+                <div class="bg-slate-900/50 rounded-xl p-3">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="w-3 h-3 rounded-full bg-rest"></span>
+                    <span class="font-semibold text-slate-100">Repos</span>
+                  </div>
+                  <div class="text-xs text-slate-400">Récupération active (4-10/20)</div>
+                </div>
+                <div class="bg-slate-900/50 rounded-xl p-3">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="w-3 h-3 rounded-full bg-break"></span>
+                    <span class="font-semibold text-slate-100">Break</span>
+                  </div>
+                  <div class="text-xs text-slate-400">Pause complète</div>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <h3 class="text-lg font-semibold text-slate-100 mb-2">🔐 Éditeur avancé</h3>
+              <div class="text-sm text-slate-300">
+                <p class="mb-2">Mot de passe : <code class="bg-slate-800 px-2 py-1 rounded">321odon</code></p>
+                <p>L'éditeur vous permet de :</p>
+                <ul class="list-disc pl-5 mt-2 space-y-1">
+                  <li>Modifier le nom des séances</li>
+                  <li>Ajouter/supprimer des étapes</li>
+                  <li>Ajuster durées et intensités</li>
+                  <li>Importer/exporter en JSON</li>
+                  <li>Dupliquer des séances</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="text-xs text-slate-500 text-center mt-4 pt-4 border-t border-slate-800/30">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div class="flex items-center gap-4">
+            <span><i class="fas fa-shield-alt mr-1"></i> Données sécurisées localement</span>
+            <span><i class="fas fa-music mr-1"></i> Audio spatialisé</span>
+            <span><i class="fas fa-mobile-alt mr-1"></i> Vibration haptique</span>
+          </div>
+          <div>
+            <span class="text-emerald-400">Sprint Timer Pro</span> v2.0 • Performance Edition
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // ============================================================================
+    // CONSTANTS & CONFIGURATION
+    // ============================================================================
+    const RAW_PACK = [
+      { "id": 1, "name": "3-2-1", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 180 } ] },
+      { "id": 2, "name": "L'échelle", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 } ] },
+      { "id": 3, "name": "Le 500m", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 120 } ] },
+      { "id": 4, "name": "Sprint 30", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 30 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 30 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 30 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 30 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 30 }, { "type": "REST", "duration": 30 } ] },
+      { "id": 5, "name": "Pyramide", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 30 } ] },
+      { "id": 6, "name": "6 x 800m", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 180 } ] },
+      { "id": 7, "name": "Le 1-1", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 60 } ] },
+      { "id": 8, "name": "Blocs 5min", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 300 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 300 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 300 }, { "type": "REST", "duration": 120 } ] },
+      { "id": 9, "name": "Le 2-1", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 } ] },
+      { "id": 10, "name": "Le 400m", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 90 }, { "type": "REST", "duration": 90 } ] },
+      { "id": 11, "name": "Mixte", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 } ] },
+      { "id": 12, "name": "Vitesse", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 15 }, { "type": "REST", "duration": 15 }, { "type": "WORK", "duration": 15 }, { "type": "REST", "duration": 15 }, { "type": "WORK", "duration": 15 }, { "type": "REST", "duration": 15 }, { "type": "WORK", "duration": 15 }, { "type": "REST", "duration": 15 }, { "type": "WORK", "duration": 15 }, { "type": "REST", "duration": 15 }, { "type": "WORK", "duration": 15 }, { "type": "REST", "duration": 15 } ] },
+      { "id": 13, "name": "Endurance 1", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 600 }, { "type": "REST", "duration": 180 }, { "type": "WORK", "duration": 600 }, { "type": "REST", "duration": 180 } ] },
+      { "id": 14, "name": "Endurance 2", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 480 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 480 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 480 }, { "type": "REST", "duration": 120 } ] },
+      { "id": 15, "name": "Fractionné court", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 45 }, { "type": "REST", "duration": 45 }, { "type": "WORK", "duration": 45 }, { "type": "REST", "duration": 45 }, { "type": "WORK", "duration": 45 }, { "type": "REST", "duration": 45 }, { "type": "WORK", "duration": 45 }, { "type": "REST", "duration": 45 }, { "type": "WORK", "duration": 45 }, { "type": "REST", "duration": 45 } ] },
+      { "id": 16, "name": "Le 1000m", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 } ] },
+      { "id": 17, "name": "Ultime", "color": -16728232, "intervals": [ { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 60 }, { "type": "REST", "duration": 30 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 120 }, { "type": "REST", "duration": 60 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 180 }, { "type": "REST", "duration": 90 }, { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 }, { "type": "WORK", "duration": 240 }, { "type": "REST", "duration": 120 } ] }
+    ];
+
+    // Mapping avec warmup unique de 60s en début de séance
+    function mapRawToPack(raw) {
+      return raw.map(s => {
+        const steps = s.intervals.map((it, idx) => ({
+          type: it.type === "WORK" ? "effort" : "rest",
+          seconds: it.duration,
+          intensity: it.type === "WORK"
+            ? Math.max(12, Math.min(18, 10 + Math.floor(idx % 6) * 2))
+            : Math.max(4, Math.min(10, 6 + Math.floor(idx % 4) * 2))
+        }));
+        
+        // Ajouter le warmup UNIQUE en début de séance
+        steps.unshift({
+          type: "warmup",
+          seconds: 60,
+          intensity: 5
+        });
+        
+        return {
+          id: s.id,
+          name: s.name,
+          steps: steps
+        };
+      });
+    }
+
+    const STORAGE_KEY = "SPRINT_TIMER_PRO_PACK_V3";
+    const PASSWORD = "321odon";
+    const SOUND_ENABLED_KEY = "sound_enabled";
+    const THEME_KEY = "theme";
+
+    // ============================================================================
+    // GLOBAL STATE
+    // ============================================================================
+    let PACK = null;
+    let currentSessionIndex = 0;
+    let currentStepIndex = 0;
+    let currentRemaining = 0;
+    let timerRunning = false;
+    let timerId = null;
+    let preAlertTriggered = false;
+    let chartInstance = null;
+    let soundEnabled = true;
+    let isFullscreen = false;
+
+    // ============================================================================
+    // WAKE LOCK SYSTEM (Keep screen on during sessions)
+    // ============================================================================
+    let wakeLock = null;
+
+    async function requestWakeLock() {
+        if ('wakeLock' in navigator) {
+            try {
+                wakeLock = await navigator.wakeLock.request('screen');
+                console.log('Wake Lock activé - Écran maintenu allumé');
+                
+                // Gestion de la libération du wake lock
+                wakeLock.addEventListener('release', () => {
+                    console.log('Wake Lock libéré');
+                });
+                
+                // Re-demander le wake lock si la visibilité change
+                document.addEventListener('visibilitychange', async () => {
+                    if (document.visibilityState === 'visible' && timerRunning) {
+                        await requestWakeLock();
+                    }
+                });
+                
+                return true;
+            } catch (err) {
+                console.warn(`Erreur Wake Lock: ${err.name}, ${err.message}`);
+                return false;
+            }
+        }
+        return false;
+    }
+
+    async function releaseWakeLock() {
+        if (wakeLock !== null) {
+            try {
+                await wakeLock.release();
+                wakeLock = null;
+                console.log('Wake Lock libéré avec succès');
+            } catch (err) {
+                console.warn('Erreur lors de la libération du Wake Lock:', err);
+            }
+        }
+    }
+
+    // ============================================================================
+    // DOM ELEMENTS
+    // ============================================================================
+    // Timer elements
+    const sessionSelect = document.getElementById("sessionSelect");
+    const sessionNameLabel = document.getElementById("sessionNameLabel");
+    const timeDisplay = document.getElementById("timeDisplay");
+    const stepCounter = document.getElementById("stepCounter");
+    const currentStepNumber = document.getElementById("currentStepNumber");
+    const totalSteps = document.getElementById("totalSteps");
+    const totalDurationLabel = document.getElementById("totalDurationLabel");
+    const sessionDuration = document.getElementById("sessionDuration");
+    const intensityValue = document.getElementById("intensityValue");
+    const currentStepTypeLabel = document.getElementById("currentStepTypeLabel");
+    const nextStepTypeLabel = document.getElementById("nextStepTypeLabel");
+    const currentStepMeta = document.getElementById("currentStepMeta");
+    const nextStepMeta = document.getElementById("nextStepMeta");
+    const currentStepDuration = document.getElementById("currentStepDuration");
+    const currentStepIntensity = document.getElementById("currentStepIntensity");
+    const nextStepDuration = document.getElementById("nextStepDuration");
+    const nextStepIntensity = document.getElementById("nextStepIntensity");
+    const currentStepDesc = document.getElementById("currentStepDesc");
+    const nextStepDesc = document.getElementById("nextStepDesc");
+    const currentStepIcon = document.getElementById("currentStepIcon");
+    const nextStepIcon = document.getElementById("nextStepIcon");
+    const timerShell = document.getElementById("timerShell");
+    const currentTypeChip = document.getElementById("currentTypeChip");
+    const progressFill = document.getElementById("progressFill");
+    const progressBar = document.getElementById("progressBar");
+    const progressPercent = document.getElementById("progressPercent");
+    
+    // Stats elements
+    const totalDurationStat = document.getElementById("totalDurationStat");
+    const totalStepsStat = document.getElementById("totalStepsStat");
+    const avgIntensityStat = document.getElementById("avgIntensityStat");
+    const completionStat = document.getElementById("completionStat");
+    
+    // Control elements
+    const startPauseBtn = document.getElementById("startPauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const soundToggle = document.getElementById("soundToggle");
+    const themeToggle = document.getElementById("themeToggle");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const quickSaveBtn = document.getElementById("quickSaveBtn");
+    const sessionInfo = document.getElementById("sessionInfo");
+    
+    // Editor elements
+    const openEditorBtn = document.getElementById("openEditorBtn");
+    const closeEditorBtn = document.getElementById("closeEditorBtn");
+    const editorPanel = document.getElementById("editorPanel");
+    const editorLocked = document.getElementById("editorLocked");
+    const editorUnlocked = document.getElementById("editorUnlocked");
+    const passwordInput = document.getElementById("passwordInput");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const passwordError = document.getElementById("passwordError");
+    const editSessionName = document.getElementById("editSessionName");
+    const stepsList = document.getElementById("stepsList");
+    const duplicateSessionBtn = document.getElementById("duplicateSessionBtn");
+    const resetSessionBtn = document.getElementById("resetSessionBtn");
+    const addStepBtn = document.getElementById("addStepBtn");
+    const saveSessionNameBtn = document.getElementById("saveSessionNameBtn");
+    const sessionIdBadge = document.getElementById("sessionIdBadge");
+    const stepCountBadge = document.getElementById("stepCountBadge");
+    const editTotalDuration = document.getElementById("editTotalDuration");
+    const editAvgIntensity = document.getElementById("editAvgIntensity");
+    const exportSessionBtn = document.getElementById("exportSessionBtn");
+    
+    // Import/Export elements
+    const exportArea = document.getElementById("exportArea");
+    const refreshExportBtn = document.getElementById("refreshExportBtn");
+    const copyExportBtn = document.getElementById("copyExportBtn");
+    const downloadExportBtn = document.getElementById("downloadExportBtn");
+    const shareExportBtn = document.getElementById("shareExportBtn");
+    const importArea = document.getElementById("importArea");
+    const importBtn = document.getElementById("importBtn");
+    const loadExampleBtn = document.getElementById("loadExampleBtn");
+    const validateJSONBtn = document.getElementById("validateJSONBtn");
+    const clearImportBtn = document.getElementById("clearImportBtn");
+    const importMessage = document.getElementById("importMessage");
+    
+    // Help modal
+    const helpModal = document.getElementById("helpModal");
+    const quickHelpBtn = document.getElementById("quickHelpBtn");
+    const closeHelpBtn = document.getElementById("closeHelpBtn");
+
+    // ============================================================================
+    // AUDIO SYSTEM
+    // ============================================================================
+    const audioCtx = window.AudioContext ? new AudioContext() : null;
+    let audioCache = new Map();
+
+    function initAudioSystem() {
+      if (!audioCtx) return;
+      
+      // Create audio cache
+      const beepTypes = [
+        { name: 'effort', freq: [1100, 950], type: 'square', duration: [120, 130] },
+        { name: 'rest', freq: [420], type: 'sine', duration: [260] },
+        { name: 'warmup', freq: [780], type: 'triangle', duration: [180] },
+        { name: 'alert', freq: [1000], type: 'square', duration: [100] },
+        { name: 'finish', freq: [1150], type: 'triangle', duration: [300] },
+        { name: 'click', freq: [800], type: 'sine', duration: [50] }
+      ];
+      
+      beepTypes.forEach(config => {
+        audioCache.set(config.name, config);
+      });
+    }
+
+    function playBeep(type = 'click', volume = 0.35) {
+      if (!soundEnabled || !audioCtx || !audioCache.has(type)) return;
+      
+      const ctxPromise = audioCtx.state === "suspended" ? audioCtx.resume() : Promise.resolve();
+      ctxPromise.then(() => {
+        const config = audioCache.get(type);
+        const playSingleBeep = (freq, duration, index) => {
+          setTimeout(() => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = config.type;
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration / 1000);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration / 1000);
+          }, index * 170);
+        };
+        
+        config.freq.forEach((freq, i) => {
+          playSingleBeep(freq, config.duration[i] || config.duration[0], i);
+        });
+      }).catch(console.error);
+    }
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(pattern);
+        } catch(e) {
+          console.error("Vibration error:", e);
+        }
+      }
+    }
+
+    // ============================================================================
+    // NOTIFICATION SYSTEM
+    // ============================================================================
+    function showNotification(message, type = "info", duration = 3000) {
+      const container = document.getElementById("notificationContainer");
+      const notification = document.createElement("div");
+      
+      const icons = {
+        success: "fa-check-circle",
+        error: "fa-exclamation-circle",
+        warning: "fa-exclamation-triangle",
+        info: "fa-info-circle"
+      };
+      
+      const colors = {
+        success: "text-emerald-400",
+        error: "text-red-400",
+        warning: "text-amber-400",
+        info: "text-blue-400"
+      };
+      
+      notification.className = `glass-panel rounded-xl p-4 flex items-start gap-3 transform translate-x-full animate-slide-up`;
+      notification.innerHTML = `
+        <div class="flex-shrink-0">
+          <i class="fas ${icons[type]} ${colors[type]} text-lg"></i>
+        </div>
+        <div class="flex-1">
+          <div class="text-sm font-medium text-slate-100">${message}</div>
+        </div>
+        <button class="close-notification flex-shrink-0 text-slate-500 hover:text-slate-300">
+          <i class="fas fa-times"></i>
+        </button>
+      `;
+      
+      container.appendChild(notification);
+      
+      // Animate in
+      setTimeout(() => {
+        notification.style.transform = "translateX(0)";
+      }, 10);
+      
+      // Setup close button
+      notification.querySelector('.close-notification').addEventListener('click', () => {
+        closeNotification(notification);
+      });
+      
+      // Auto close
+      if (duration > 0) {
+        setTimeout(() => closeNotification(notification), duration);
+      }
+      
+      return notification;
+    }
+
+    function closeNotification(notification) {
+      notification.style.transform = "translateX(100%)";
+      setTimeout(() => {
+        if (notification.parentNode) {
+          notification.parentNode.removeChild(notification);
+        }
+      }, 300);
+    }
+
+    // ============================================================================
+    // UTILITY FUNCTIONS
+    // ============================================================================
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    }
+
+    function getTypeLabel(type) {
+      const labels = {
+        effort: "Effort",
+        rest: "Repos",
+        warmup: "Warmup",
+        break: "Break"
+      };
+      return labels[type] || type;
+    }
+
+    function getTypeColor(type) {
+      const colors = {
+        effort: "#ef4444",
+        rest: "#3b82f6",
+        warmup: "#f97316",
+        break: "#a855f7"
+      };
+      return colors[type] || "#22c55e";
+    }
+
+    function getTypeIcon(type) {
+      const icons = {
+        effort: "fa-dumbbell",
+        rest: "fa-couch",
+        warmup: "fa-fire",
+        break: "fa-coffee"
+      };
+      return icons[type] || "fa-circle";
+    }
+
+    function getTypeDescription(type, intensity) {
+      const descriptions = {
+        warmup: "Échauffement préparatoire",
+        effort: intensity > 15 ? "Effort maximum" : intensity > 12 ? "Effort intense" : "Effort modéré",
+        rest: intensity > 7 ? "Repos actif" : "Récupération",
+        break: "Pause complète"
+      };
+      return descriptions[type] || "Phase d'entraînement";
+    }
+
+    function setTimerTheme(type) {
+      const themes = {
+        effort: {
+          border: "rgba(239,68,68,0.9)",
+          shadow: "0 0 30px rgba(239,68,68,0.7)",
+          chip: "bg-red-500/20 border-red-400/70 text-red-200",
+          text: "#fecaca"
+        },
+        rest: {
+          border: "rgba(59,130,246,0.9)",
+          shadow: "0 0 30px rgba(59,130,246,0.7)",
+          chip: "bg-blue-500/20 border-blue-400/70 text-blue-200",
+          text: "#bfdbfe"
+        },
+        warmup: {
+          border: "rgba(249,115,22,0.9)",
+          shadow: "0 0 30px rgba(249,115,22,0.7)",
+          chip: "bg-orange-500/20 border-orange-400/70 text-orange-200",
+          text: "#fed7aa"
+        },
+        break: {
+          border: "rgba(168,85,247,0.9)",
+          shadow: "0 0 30px rgba(168,85,247,0.7)",
+          chip: "bg-purple-500/20 border-purple-400/70 text-purple-200",
+          text: "#e9d5ff"
+        }
+      };
+      
+      const theme = themes[type] || {
+        border: "rgba(34,197,94,0.9)",
+        shadow: "0 0 30px rgba(34,197,94,0.7)",
+        chip: "bg-emerald-500/15 border-emerald-400/70 text-emerald-200",
+        text: "#bbf7d0"
+      };
+      
+      timerShell.style.borderColor = theme.border;
+      timerShell.style.boxShadow = theme.shadow;
+      timeDisplay.style.color = theme.text;
+      currentTypeChip.className = `type-chip ${theme.chip}`;
+      currentTypeChip.innerHTML = `<i class="fas ${getTypeIcon(type)} mr-2"></i>${getTypeLabel(type)}`;
+    }
+
+    function updateProgressRing(percent) {
+      if (!progressFill) return;
+      const circumference = 2 * Math.PI * 45;
+      const offset = circumference - (percent / 100) * circumference;
+      progressFill.style.strokeDashoffset = offset;
+      progressBar.style.width = `${percent}%`;
+      progressPercent.textContent = `${Math.round(percent)}%`;
+    }
+
+    function getCurrentSession() {
+      return PACK[currentSessionIndex];
+    }
+
+    function getTotalDuration(session) {
+      return session.steps.reduce((acc, s) => acc + s.seconds, 0);
+    }
+
+    function getAverageIntensity(session) {
+      if (!session.steps.length) return 0;
+      const sum = session.steps.reduce((acc, s) => acc + s.intensity, 0);
+      return Math.round((sum / session.steps.length) * 10) / 10;
+    }
+
+    // ============================================================================
+    // CHART SYSTEM
+    // ============================================================================
+    const ctx = document.getElementById("profileChart").getContext("2d");
+    Chart.register(ChartDataLabels);
+
+    function buildChartForSession(session) {
+      const labels = session.steps.map((_, i) => (i + 1).toString());
+      const data = session.steps.map(s => s.seconds);
+      const colors = session.steps.map(s => getTypeColor(s.type));
+      const intensities = session.steps.map(s => s.intensity);
+
+      const config = {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            data,
+            backgroundColor: colors,
+            borderRadius: 8,
+            borderSkipped: false,
+            maxBarThickness: 40,
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.1)'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: {
+            padding: { top: 20, bottom: 10, left: 10, right: 10 }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              enabled: true,
+              callbacks: {
+                title: (items) => `Étape ${items[0].dataIndex + 1}`,
+                label: (context) => {
+                  const idx = context.dataIndex;
+                  const step = session.steps[idx];
+                  return [
+                    `${getTypeLabel(step.type)}`,
+                    `Durée: ${formatTime(step.seconds)}`,
+                    `Intensité: ${step.intensity}/20`
+                  ];
+                }
+              },
+              backgroundColor: 'rgba(15, 23, 42, 0.95)',
+              borderColor: 'rgba(34, 197, 94, 0.5)',
+              borderWidth: 1,
+              titleColor: '#e5e7eb',
+              bodyColor: '#cbd5e1',
+              titleFont: { size: 12 },
+              bodyFont: { size: 11 }
+            },
+            datalabels: {
+              color: "#e5e7eb",
+              anchor: "end",
+              align: "end",
+              offset: -4,
+              clamp: true,
+              font: {
+                weight: "bold",
+                size: 10
+              },
+              formatter: (value, context) => intensities[context.dataIndex]
+            }
+          },
+          scales: {
+            x: {
+              display: false,
+              grid: { display: false },
+              border: { display: false }
+            },
+            y: {
+              display: false,
+              grid: { display: false },
+              border: { display: false },
+              beginAtZero: true
+            }
+          },
+          interaction: {
+            intersect: false,
+            mode: 'index'
+          },
+          animation: {
+            duration: 1000,
+            easing: 'easeOutQuart'
+          }
+        }
+      };
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+      chartInstance = new Chart(ctx, config);
+    }
+
+    function highlightChartBar(index) {
+      if (!chartInstance) return;
+      const dataset = chartInstance.data.datasets[0];
+      const originalColors = getCurrentSession().steps.map(s => getTypeColor(s.type));
+      dataset.backgroundColor = originalColors.map((c, i) => i === index ? "rgba(250,250,250,0.95)" : c);
+      chartInstance.update('active');
+      setTimeout(() => {
+        dataset.backgroundColor = originalColors;
+        chartInstance.update('active');
+      }, 220);
+    }
+
+    // ============================================================================
+    // TIMER LOGIC
+    // ============================================================================
+    function resetTimerState() {
+      const session = getCurrentSession();
+      currentStepIndex = 0;
+      currentRemaining = session.steps[0]?.seconds || 0;
+      preAlertTriggered = false;
+      timerRunning = false;
+      
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      
+      startPauseBtn.innerHTML = `<i class="fas fa-play mr-3"></i>Démarrer`;
+      startPauseBtn.disabled = false;
+      
+      updateUIForCurrentStep();
+      updateProgressRing(0);
+      updateStats();
+      
+      // Libérer le wake lock
+      releaseWakeLock();
+      
+      showNotification("Timer réinitialisé", "info");
+    }
+
+    function updateUIForCurrentStep() {
+      const session = getCurrentSession();
+      if (!session || !session.steps.length) return;
+      
+      if (currentStepIndex >= session.steps.length) {
+        currentStepIndex = session.steps.length - 1;
+      }
+      
+      const step = session.steps[currentStepIndex];
+      const totalDuration = getTotalDuration(session);
+      const elapsed = step.seconds - currentRemaining;
+      const stepProgress = (elapsed / step.seconds) * 100;
+      const totalElapsed = session.steps.slice(0, currentStepIndex).reduce((acc, s) => acc + s.seconds, 0) + elapsed;
+      const totalProgress = (totalElapsed / totalDuration) * 100;
+
+      // Update timer display
+      timeDisplay.textContent = formatTime(currentRemaining);
+      stepCounter.textContent = `Étape ${currentStepIndex + 1} / ${session.steps.length}`;
+      currentStepNumber.textContent = currentStepIndex + 1;
+      totalSteps.textContent = session.steps.length;
+      totalDurationLabel.textContent = `Total ${formatTime(totalDuration)}`;
+      sessionDuration.textContent = formatTime(totalDuration);
+      intensityValue.textContent = step.intensity;
+      
+      // Update progress
+      updateProgressRing(stepProgress);
+      progressBar.style.width = `${totalProgress}%`;
+      progressPercent.textContent = `${Math.round(totalProgress)}%`;
+      
+      // Set timer theme
+      setTimerTheme(step.type);
+      
+      // Update current step info
+      currentStepTypeLabel.innerHTML = `<span class="${step.type === 'effort' ? 'text-red-400' : step.type === 'rest' ? 'text-blue-400' : step.type === 'warmup' ? 'text-orange-400' : 'text-purple-400'}"><i class="fas ${getTypeIcon(step.type)}"></i></span><span>${getTypeLabel(step.type)}</span>`;
+      currentStepDuration.textContent = `${step.seconds}s`;
+      currentStepIntensity.textContent = step.intensity;
+      currentStepDesc.textContent = getTypeDescription(step.type, step.intensity);
+      currentStepIcon.className = step.type === 'effort' ? 'text-red-400' : step.type === 'rest' ? 'text-blue-400' : step.type === 'warmup' ? 'text-orange-400' : 'text-purple-400';
+      currentStepIcon.innerHTML = `<i class="fas ${getTypeIcon(step.type)}"></i>`;
+      
+      // Update next step info
+      const nextStep = session.steps[currentStepIndex + 1];
+      if (nextStep) {
+        nextStepTypeLabel.innerHTML = `<span class="${nextStep.type === 'effort' ? 'text-red-400' : nextStep.type === 'rest' ? 'text-blue-400' : nextStep.type === 'warmup' ? 'text-orange-400' : 'text-purple-400'}"><i class="fas ${getTypeIcon(nextStep.type)}"></i></span><span>${getTypeLabel(nextStep.type)}</span>`;
+        nextStepDuration.textContent = `${nextStep.seconds}s`;
+        nextStepIntensity.textContent = nextStep.intensity;
+        nextStepDesc.textContent = `Préparez-vous pour ${getTypeDescription(nextStep.type, nextStep.intensity).toLowerCase()}`;
+        nextStepIcon.className = nextStep.type === 'effort' ? 'text-red-400' : nextStep.type === 'rest' ? 'text-blue-400' : nextStep.type === 'warmup' ? 'text-orange-400' : 'text-purple-400';
+        nextStepIcon.innerHTML = `<i class="fas ${getTypeIcon(nextStep.type)}"></i>`;
+      } else {
+        nextStepTypeLabel.innerHTML = `<span class="text-emerald-400"><i class="fas fa-flag-checkered"></i></span><span>Fin de séance</span>`;
+        nextStepDuration.textContent = "--s";
+        nextStepIntensity.textContent = "-";
+        nextStepDesc.textContent = "Félicitations ! Vous avez terminé la séance.";
+        nextStepIcon.className = "text-emerald-400";
+        nextStepIcon.innerHTML = `<i class="fas fa-flag-checkered"></i>`;
+      }
+      
+      // Highlight chart bar
+      highlightChartBar(currentStepIndex);
+    }
+
+    function startTimer() {
+      if (timerRunning) return;
+      
+      const session = getCurrentSession();
+      if (!session || !session.steps.length) return;
+      
+      // Demander le wake lock pour garder l'écran allumé
+      if ('wakeLock' in navigator) {
+        requestWakeLock().then(success => {
+          if (success) {
+            console.log('Wake Lock activé pour la séance');
+          }
+        });
+      }
+      
+      timerRunning = true;
+      startPauseBtn.innerHTML = `<i class="fas fa-pause mr-3"></i>Pause`;
+      const step = session.steps[currentStepIndex];
+
+      // Play start sound
+      if (currentRemaining === step.seconds) {
+        vibrate([80, 40, 80]);
+        playBeep(step.type === "effort" ? "effort" : step.type === "warmup" ? "warmup" : "rest");
+        showNotification(`Début de l'étape : ${getTypeLabel(step.type)}`, "info");
+      }
+
+      timerId = setInterval(() => {
+        if (!timerRunning) return;
+
+        if (currentRemaining <= 0) {
+          const session = getCurrentSession();
+          if (currentStepIndex < session.steps.length - 1) {
+            currentStepIndex++;
+            const next = session.steps[currentStepIndex];
+            currentRemaining = next.seconds;
+            preAlertTriggered = false;
+            
+            vibrate([120, 60, 120]);
+            playBeep(next.type === "effort" ? "effort" : next.type === "warmup" ? "warmup" : "rest");
+            
+            updateUIForCurrentStep();
+            showNotification(`Nouvelle étape : ${getTypeLabel(next.type)}`, "success");
+          } else {
+            // Session complete
+            clearInterval(timerId);
+            timerId = null;
+            timerRunning = false;
+            startPauseBtn.innerHTML = `<i class="fas fa-redo mr-3"></i>Rejouer`;
+            startPauseBtn.disabled = false;
+            
+            vibrate([200, 100, 200, 100, 200]);
+            playBeep("finish", 0.5);
+            
+            // Libérer le wake lock à la fin de la séance
+            releaseWakeLock();
+            
+            showNotification("🎉 Séance terminée ! Excellente performance !", "success");
+          }
+          return;
+        }
+
+        currentRemaining--;
+        
+        // 5-second alert
+        if (!preAlertTriggered && currentRemaining === 5) {
+          preAlertTriggered = true;
+          playBeep("alert");
+          vibrate([150]);
+          showNotification("Préparez-vous à changer d'étape", "warning");
+        }
+
+        // Update display every second
+        timeDisplay.textContent = formatTime(currentRemaining);
+        updateUIForCurrentStep();
+        updateStats();
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      timerRunning = false;
+      startPauseBtn.innerHTML = `<i class="fas fa-play mr-3"></i>Reprendre`;
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      
+      // Libérer le wake lock lors de la pause
+      releaseWakeLock();
+      
+      showNotification("Timer en pause", "warning");
+    }
+
+    function skipToNextStep() {
+      if (!timerRunning && currentStepIndex === 0 && currentRemaining > 0) {
+        // Start timer if not running
+        startTimer();
+        return;
+      }
+      
+      if (!timerRunning) return;
+      
+      const session = getCurrentSession();
+      if (currentStepIndex < session.steps.length - 1) {
+        currentStepIndex++;
+        const next = session.steps[currentStepIndex];
+        currentRemaining = next.seconds;
+        preAlertTriggered = false;
+        
+        vibrate([100]);
+        playBeep("click");
+        
+        updateUIForCurrentStep();
+        showNotification(`Étape passée → ${getTypeLabel(next.type)}`, "info");
+      }
+    }
+
+    // ============================================================================
+    // STATS & UPDATES
+    // ============================================================================
+    function updateStats() {
+      const session = getCurrentSession();
+      const totalDuration = getTotalDuration(session);
+      const avgIntensity = getAverageIntensity(session);
+      
+      totalDurationStat.textContent = formatTime(totalDuration);
+      totalStepsStat.textContent = session.steps.length;
+      avgIntensityStat.textContent = `${avgIntensity}/20`;
+      
+      // Calculate completion percentage
+      const elapsed = session.steps.slice(0, currentStepIndex).reduce((acc, s) => acc + s.seconds, 0) + 
+                     (session.steps[currentStepIndex]?.seconds - currentRemaining || 0);
+      const completion = totalDuration > 0 ? Math.round((elapsed / totalDuration) * 100) : 0;
+      completionStat.textContent = `${completion}%`;
+    }
+
+    function updateEditorStats() {
+      const session = getCurrentSession();
+      const totalDuration = getTotalDuration(session);
+      const avgIntensity = getAverageIntensity(session);
+      
+      editTotalDuration.textContent = formatTime(totalDuration);
+      editAvgIntensity.textContent = `${avgIntensity}/20`;
+      sessionIdBadge.textContent = `ID: ${session.id}`;
+      stepCountBadge.textContent = `${session.steps.length} étapes`;
+    }
+
+    // ============================================================================
+    // SESSION MANAGEMENT
+    // ============================================================================
+    function populateSessionSelect() {
+      sessionSelect.innerHTML = "";
+      if (!PACK || !PACK.length) {
+        const option = document.createElement("option");
+        option.value = "0";
+        option.textContent = "Aucune séance disponible";
+        sessionSelect.appendChild(option);
+        return;
+      }
+      
+      PACK.forEach((s, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx;
+        opt.textContent = `${String(s.id).padStart(2,"0")} • ${s.name}`;
+        sessionSelect.appendChild(opt);
+      });
+      sessionSelect.value = String(currentSessionIndex);
+      updateSessionInfo();
+    }
+
+    function updateSessionInfo() {
+      const session = getCurrentSession();
+      if (!session) return;
+      
+      const totalDuration = getTotalDuration(session);
+      const avgIntensity = getAverageIntensity(session);
+      sessionInfo.innerHTML = `<i class="fas fa-info-circle"></i><span>${session.steps.length} étapes • ${formatTime(totalDuration)} • Intensité moy: ${avgIntensity}/20</span>`;
+    }
+
+    function savePackToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(PACK));
+      } catch(e) {
+        console.error("Erreur de sauvegarde:", e);
+        showNotification("Erreur lors de la sauvegarde", "error");
+      }
+    }
+
+    // ============================================================================
+    // EDITOR FUNCTIONS
+    // ============================================================================
+    function updateEditorForCurrentSession() {
+      const session = getCurrentSession();
+      if (!session) return;
+      
+      editSessionName.value = session.name;
+      stepsList.innerHTML = "";
+      
+      session.steps.forEach((step, idx) => {
+        const line = document.createElement("div");
+        line.className = "flex items-center gap-2 p-3 border border-slate-800 rounded-lg bg-slate-900/50 hover:bg-slate-800/50 transition-all duration-200";
+        const color = getTypeColor(step.type);
+        
+        line.innerHTML = `
+          <div class="flex items-center gap-2 w-6 shrink-0">
+            <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
+            <span class="text-xs text-slate-400">${idx+1}</span>
+          </div>
+          <select data-idx="${idx}" data-field="type" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400">
+            <option value="warmup" ${step.type==="warmup"?"selected":""}>🔥 Warmup</option>
+            <option value="effort" ${step.type==="effort"?"selected":""}>💪 Effort</option>
+            <option value="rest"   ${step.type==="rest"?"selected":""}>😌 Repos</option>
+            <option value="break"  ${step.type==="break"?"selected":""}>☕ Break</option>
+          </select>
+          <input data-idx="${idx}" data-field="seconds" type="number" min="1" max="3600" value="${step.seconds}" class="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="Secondes" />
+          <input data-idx="${idx}" data-field="intensity" type="number" min="0" max="20" value="${step.intensity}" class="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="0-20" />
+          <div class="flex items-center gap-1 ml-auto">
+            <button data-idx="${idx}" data-action="moveup" class="btn-ghost px-2 py-1 text-[10px]" ${idx === 0 ? 'disabled' : ''} title="Monter"><i class="fas fa-arrow-up"></i></button>
+            <button data-idx="${idx}" data-action="movedown" class="btn-ghost px-2 py-1 text-[10px]" ${idx === session.steps.length - 1 ? 'disabled' : ''} title="Descendre"><i class="fas fa-arrow-down"></i></button>
+            <button data-idx="${idx}" data-action="duplicate" class="btn-ghost px-2 py-1 text-[10px]" title="Dupliquer"><i class="fas fa-copy"></i></button>
+            <button data-idx="${idx}" data-action="delete" class="btn-ghost px-2 py-1 text-[10px] text-red-300" ${session.steps.length <= 1 ? 'disabled' : ''} title="Supprimer"><i class="fas fa-trash"></i></button>
+          </div>
+        `;
+        stepsList.appendChild(line);
+      });
+      
+      updateEditorStats();
+    }
+
+    function syncExportArea() {
+      exportArea.value = JSON.stringify(PACK, null, 2);
+    }
+
+    // ============================================================================
+    // VALIDATION FUNCTIONS
+    // ============================================================================
+    function validateImportedPack(json) {
+      if (!Array.isArray(json)) return "Le JSON doit être un tableau.";
+      for (const s of json) {
+        if (typeof s.id !== "number" || typeof s.name !== "string") {
+          return "Chaque séance doit avoir id (number) et name (string).";
+        }
+        if (!Array.isArray(s.steps)) {
+          return "Chaque séance doit contenir un tableau steps.";
+        }
+        for (const step of s.steps) {
+          if (!["warmup","effort","rest","break"].includes(step.type)) {
+            return "Type d'étape invalide détecté.";
+          }
+          if (typeof step.seconds !== "number" || step.seconds <= 0) {
+            return "seconds doit être un nombre > 0.";
+          }
+          if (typeof step.intensity !== "number" || step.intensity < 0 || step.intensity > 20) {
+            return "intensity doit être entre 0 et 20.";
+          }
+        }
+      }
+      return null;
+    }
+
+    // ============================================================================
+    // EVENT HANDLERS
+    // ============================================================================
+    // Timer controls
+    startPauseBtn.addEventListener("click", () => {
+      const session = getCurrentSession();
+      if (!session || !session.steps.length) return;
+
+      if (!timerRunning && currentStepIndex === session.steps.length - 1 && currentRemaining === 0) {
+        resetTimerState();
+        startTimer();
+        return;
+      }
+
+      if (timerRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    resetBtn.addEventListener("click", handleResetClick);
+    skipBtn.addEventListener("click", skipToNextStep);
+
+    function handleResetClick() {
+      if (timerRunning) {
+        pauseTimer();
+      }
+      resetTimerState();
+    }
+
+    // Sound toggle
+    soundToggle.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_ENABLED_KEY, soundEnabled);
+      soundToggle.innerHTML = soundEnabled ? '<i class="fas fa-volume-up"></i>' : '<i class="fas fa-volume-mute"></i>';
+      showNotification(soundEnabled ? "Son activé" : "Son désactivé", "info");
+    });
+
+    // Theme toggle
+    themeToggle.addEventListener("click", () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      if (isDark) {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        localStorage.setItem(THEME_KEY, 'light');
+        themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+        showNotification("Mode clair activé", "info");
+      } else {
+        document.documentElement.classList.remove('light');
+        document.documentElement.classList.add('dark');
+        localStorage.setItem(THEME_KEY, 'dark');
+        themeToggle.innerHTML = '<i class="fas fa-moon"></i>';
+        showNotification("Mode sombre activé", "info");
+      }
+    });
+
+    // Fullscreen toggle
+    fullscreenBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(console.error);
+        fullscreenBtn.innerHTML = '<i class="fas fa-compress mr-2"></i>Sortir';
+      } else {
+        document.exitFullscreen();
+        fullscreenBtn.innerHTML = '<i class="fas fa-expand mr-2"></i>Plein écran';
+      }
+    });
+
+    // Session selection
+    sessionSelect.addEventListener("change", () => {
+      currentSessionIndex = parseInt(sessionSelect.value, 10) || 0;
+      const session = getCurrentSession();
+      sessionNameLabel.textContent = session.name;
+      buildChartForSession(session);
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      updateSessionInfo();
+      showNotification(`Séance chargée: ${session.name}`, "success");
+    });
+
+    // Quick save
+    quickSaveBtn.addEventListener("click", () => {
+      savePackToStorage();
+      showNotification("Séance sauvegardée", "success");
+    });
+
+    // Editor controls
+    openEditorBtn.addEventListener("click", () => {
+      editorPanel.classList.remove("hidden");
+      editorPanel.classList.add("slide-up");
+    });
+    
+    closeEditorBtn.addEventListener("click", () => {
+      editorPanel.classList.add("hidden");
+    });
+
+    // Help modal
+    quickHelpBtn.addEventListener("click", () => {
+      helpModal.classList.remove("hidden");
+    });
+    
+    closeHelpBtn.addEventListener("click", () => {
+      helpModal.classList.add("hidden");
+    });
+    
+    helpModal.addEventListener("click", (e) => {
+      if (e.target === helpModal) {
+        helpModal.classList.add("hidden");
+      }
+    });
+
+    // Password unlock
+    unlockBtn.addEventListener("click", () => {
+      if (passwordInput.value === PASSWORD) {
+        passwordError.classList.add("hidden");
+        editorLocked.classList.add("hidden");
+        editorUnlocked.classList.remove("hidden");
+        updateEditorForCurrentSession();
+        syncExportArea();
+        showNotification("Éditeur déverrouillé", "success");
+      } else {
+        passwordError.classList.remove("hidden");
+        passwordInput.focus();
+      }
+    });
+
+    passwordInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        unlockBtn.click();
+      }
+    });
+
+    // Session editing
+    saveSessionNameBtn.addEventListener("click", () => {
+      const session = getCurrentSession();
+      const newName = editSessionName.value.trim();
+      if (!newName) {
+        showNotification("Le nom ne peut pas être vide", "error");
+        return;
+      }
+      session.name = newName;
+      savePackToStorage();
+      populateSessionSelect();
+      sessionSelect.value = String(currentSessionIndex);
+      sessionNameLabel.textContent = session.name;
+      syncExportArea();
+      showNotification("Nom sauvegardé", "success");
+    });
+
+    duplicateSessionBtn.addEventListener("click", () => {
+      const session = getCurrentSession();
+      const clone = JSON.parse(JSON.stringify(session));
+      clone.id = PACK.length + 1;
+      clone.name = `${session.name} (copie)`;
+      PACK.push(clone);
+      savePackToStorage();
+      populateSessionSelect();
+      currentSessionIndex = PACK.length - 1;
+      sessionSelect.value = String(currentSessionIndex);
+      sessionNameLabel.textContent = clone.name;
+      buildChartForSession(clone);
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      showNotification("Séance dupliquée", "success");
+    });
+
+    resetSessionBtn.addEventListener("click", () => {
+      const session = getCurrentSession();
+      const raw = RAW_PACK.find(r => r.id === session.id);
+      if (!raw) return;
+      const restored = mapRawToPack([raw])[0];
+      PACK[currentSessionIndex] = restored;
+      savePackToStorage();
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      showNotification("Séance restaurée à son état d'origine", "warning");
+    });
+
+    addStepBtn.addEventListener("click", () => {
+      const session = getCurrentSession();
+      const last = session.steps[session.steps.length - 1];
+      const newStep = {
+        type: last ? last.type : "effort",
+        seconds: last ? last.seconds : 60,
+        intensity: last ? last.intensity : 10
+      };
+      session.steps.push(newStep);
+      savePackToStorage();
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      showNotification("Nouvelle étape ajoutée", "success");
+    });
+
+    // Export controls
+    refreshExportBtn.addEventListener("click", () => {
+      syncExportArea();
+      showNotification("Export actualisé", "info");
+    });
+
+    copyExportBtn.addEventListener("click", () => {
+      exportArea.select();
+      document.execCommand('copy');
+      showNotification("JSON copié dans le presse-papier", "success");
+    });
+
+    downloadExportBtn.addEventListener("click", () => {
+      const dataStr = JSON.stringify(PACK, null, 2);
+      const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+      const exportFileDefaultName = 'sprint_timer_pack.json';
+      
+      const linkElement = document.createElement('a');
+      linkElement.setAttribute('href', dataUri);
+      linkElement.setAttribute('download', exportFileDefaultName);
+      linkElement.click();
+      showNotification("Téléchargement démarré", "success");
+    });
+
+    shareExportBtn.addEventListener("click", () => {
+      if (navigator.share) {
+        const dataStr = JSON.stringify(PACK, null, 2);
+        navigator.share({
+          title: 'Sprint Timer Pro Pack',
+          text: 'Partagez cette configuration d\'entraînement',
+          files: [new File([dataStr], 'sprint_timer_pack.json', { type: 'application/json' })]
+        }).catch(console.error);
+      } else {
+        copyExportBtn.click();
+      }
+    });
+
+    // Import controls
+    importBtn.addEventListener("click", () => {
+      const txt = importArea.value.trim();
+      importMessage.textContent = "";
+      if (!txt) {
+        showNotification("Veuillez coller un JSON", "error");
+        return;
+      }
+      
+      let parsed;
+      try {
+        parsed = JSON.parse(txt);
+      } catch(e) {
+        showNotification("JSON invalide", "error");
+        importMessage.textContent = "JSON invalide.";
+        importMessage.className = "text-xs text-red-400";
+        return;
+      }
+      
+      const error = validateImportedPack(parsed);
+      if (error) {
+        showNotification(error, "error");
+        importMessage.textContent = error;
+        importMessage.className = "text-xs text-red-400";
+        return;
+      }
+      
+      PACK = parsed;
+      savePackToStorage();
+      populateSessionSelect();
+      currentSessionIndex = 0;
+      sessionSelect.value = "0";
+      const session = getCurrentSession();
+      sessionNameLabel.textContent = session.name;
+      buildChartForSession(session);
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      
+      showNotification("Import réussi", "success");
+      importMessage.textContent = "Import réussi.";
+      importMessage.className = "text-xs text-emerald-400";
+    });
+
+    loadExampleBtn.addEventListener("click", () => {
+      const example = {
+        id: 99,
+        name: "Séance personnalisée",
+        steps: [
+          { type: "warmup", seconds: 60, intensity: 5 },
+          { type: "effort", seconds: 45, intensity: 15 },
+          { type: "rest", seconds: 30, intensity: 5 },
+          { type: "effort", seconds: 60, intensity: 16 },
+          { type: "break", seconds: 45, intensity: 2 }
+        ]
+      };
+      importArea.value = JSON.stringify([example], null, 2);
+      showNotification("Exemple chargé", "info");
+    });
+
+    validateJSONBtn.addEventListener("click", () => {
+      const txt = importArea.value.trim();
+      if (!txt) {
+        showNotification("Veuillez entrer du JSON", "warning");
+        return;
+      }
+      
+      try {
+        JSON.parse(txt);
+        showNotification("JSON valide ✓", "success");
+      } catch(e) {
+        showNotification(`JSON invalide: ${e.message}`, "error");
+      }
+    });
+
+    clearImportBtn.addEventListener("click", () => {
+      importArea.value = "";
+      importMessage.textContent = "";
+    });
+
+    // Step editing
+    stepsList.addEventListener("change", (e) => {
+      const target = e.target;
+      const idx = parseInt(target.getAttribute("data-idx"), 10);
+      const field = target.getAttribute("data-field");
+      if (Number.isNaN(idx) || !field) return;
+
+      const session = getCurrentSession();
+      const step = session.steps[idx];
+      if (!step) return;
+
+      if (field === "type") {
+        step.type = target.value;
+      } else if (field === "seconds") {
+        const val = parseInt(target.value, 10);
+        if (!Number.isNaN(val) && val > 0 && val <= 3600) {
+          step.seconds = val;
+          if (idx === currentStepIndex) {
+            currentRemaining = val;
+          }
+        }
+      } else if (field === "intensity") {
+        const val = parseInt(target.value, 10);
+        if (!Number.isNaN(val) && val >= 0 && val <= 20) {
+          step.intensity = val;
+        }
+      }
+
+      savePackToStorage();
+      buildChartForSession(session);
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      showNotification("Étape modifiée", "success");
+    });
+
+    stepsList.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute("data-idx"), 10);
+      const action = btn.getAttribute("data-action");
+      if (Number.isNaN(idx) || !action) return;
+
+      const session = getCurrentSession();
+
+      if (action === "moveup" && idx > 0) {
+        [session.steps[idx-1], session.steps[idx]] = [session.steps[idx], session.steps[idx-1]];
+        if (currentStepIndex === idx) currentStepIndex--;
+        else if (currentStepIndex === idx-1) currentStepIndex++;
+      } else if (action === "movedown" && idx < session.steps.length - 1) {
+        [session.steps[idx], session.steps[idx+1]] = [session.steps[idx+1], session.steps[idx]];
+        if (currentStepIndex === idx) currentStepIndex++;
+        else if (currentStepIndex === idx+1) currentStepIndex--;
+      } else if (action === "duplicate") {
+        const step = session.steps[idx];
+        const clone = {...step};
+        session.steps.splice(idx + 1, 0, clone);
+        if (currentStepIndex > idx) currentStepIndex++;
+      } else if (action === "delete") {
+        if (session.steps.length <= 1) {
+          showNotification("Impossible de supprimer la dernière étape", "error");
+          return;
+        }
+        session.steps.splice(idx, 1);
+        if (currentStepIndex > idx) {
+          currentStepIndex--;
+        } else if (currentStepIndex === idx) {
+          if (currentStepIndex >= session.steps.length) {
+            currentStepIndex = session.steps.length - 1;
+          }
+          currentRemaining = session.steps[currentStepIndex]?.seconds || 0;
+        }
+      }
+
+      savePackToStorage();
+      buildChartForSession(session);
+      resetTimerState();
+      updateEditorForCurrentSession();
+      syncExportArea();
+      showNotification(`Étape ${action === "delete" ? "supprimée" : action === "duplicate" ? "dupliquée" : "déplacée"}`, "success");
+    });
+
+    // Double-click to edit step quickly
+    stepsList.addEventListener("dblclick", (e) => {
+      const target = e.target.closest('[data-idx]');
+      if (!target) return;
+      
+      const idx = parseInt(target.getAttribute("data-idx"), 10);
+      const session = getCurrentSession();
+      const step = session.steps[idx];
+      
+      if (!step) return;
+      
+      // Quick edit dialog could be implemented here
+      showNotification(`Double-clic sur l'étape ${idx + 1}: ${getTypeLabel(step.type)}`, "info");
+    });
+
+    // ============================================================================
+    // INITIALIZATION
+    // ============================================================================
+    function initializeApp() {
+      // Initialize audio system
+      initAudioSystem();
+      
+      // Load PACK from storage or create from RAW_PACK
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          PACK = JSON.parse(stored);
+          // Validate that PACK has the right structure
+          if (!Array.isArray(PACK) || PACK.length === 0) {
+            throw new Error("Invalid pack structure");
+          }
+        } else {
+          // Create initial pack from RAW_PACK
+          PACK = mapRawToPack(RAW_PACK);
+          savePackToStorage();
+        }
+      } catch (e) {
+        console.error("Error loading pack, recreating:", e);
+        PACK = mapRawToPack(RAW_PACK);
+        savePackToStorage();
+      }
+      
+      // Load settings
+      soundEnabled = localStorage.getItem(SOUND_ENABLED_KEY) !== "false";
+      const theme = localStorage.getItem(THEME_KEY);
+      if (theme === 'light') {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+      }
+      
+      // Setup UI
+      populateSessionSelect();
+      const session = getCurrentSession();
+      sessionNameLabel.textContent = session.name;
+      buildChartForSession(session);
+      currentRemaining = session.steps[0]?.seconds || 0;
+      updateUIForCurrentStep();
+      updateStats();
+      syncExportArea();
+      
+      // Set initial button states
+      soundToggle.innerHTML = soundEnabled ? '<i class="fas fa-volume-up"></i>' : '<i class="fas fa-volume-mute"></i>';
+      const isDark = document.documentElement.classList.contains('dark');
+      themeToggle.innerHTML = isDark ? '<i class="fas fa-moon"></i>' : '<i class="fas fa-sun"></i>';
+      
+      // Show welcome message
+      setTimeout(() => {
+        showNotification("🎯 Sprint Timer Pro chargé • Warmup unique 60s activé • Écran gardé allumé pendant les séances", "success", 4000);
+      }, 500);
+      
+      // Initialize progress ring animation
+      setTimeout(() => {
+        updateProgressRing(0);
+      }, 100);
+    }
+
+    window.addEventListener("load", initializeApp);
+
+    // ============================================================================
+    // SYSTEM EVENTS
+    // ============================================================================
+    // Handle page visibility change
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && timerRunning) {
+        // Optionally pause timer when page is hidden
+        // pauseTimer();
+      }
+    });
+
+    // Prevent accidental page close during session
+    window.addEventListener('beforeunload', (e) => {
+      if (timerRunning) {
+        e.preventDefault();
+        e.returnValue = 'Une séance est en cours. Voulez-vous vraiment quitter ?';
+        return e.returnValue;
+      }
+      
+      // Toujours libérer le wake lock avant de quitter
+      releaseWakeLock();
+    });
+
+    // Fullscreen change event
+    document.addEventListener('fullscreenchange', () => {
+      isFullscreen = !!document.fullscreenElement;
+    });
+  </script>
+</body>
+</html>
